@@ -4,17 +4,17 @@ Kürzel mit dem Finger auf die Uhr zeichnen, merken und später am Handy von Han
 
 ## Bedienung
 
-| Knopf | Beim Zeichnen | In der Liste |
+| Knopf | Beim Zeichnen und Tippen | In der Liste |
 |---|---|---|
 | Oben | anderer Vorschlag für das letzte Zeichen; bei der Tastatur ABC/123 | hoch |
-| Oben lang | Land zeichnen (D oder DE, A, PL …) | |
+| Oben lang | Land eingeben (D oder DE, A, PL …) | |
 | Mitte | speichern / Land übernehmen | abhaken |
-| Mitte lang | gezeichnetes Land als Standard merken | Eintrag löschen |
-| Unten | Liste öffnen | runter |
-| Unten lang | Stimme an/aus | |
-| Zurück | letztes Zeichen löschen, sonst beenden | zurück zum Zeichnen |
+| Mitte lang | eingegebenes Land als Standard merken | Eintrag löschen |
+| Unten | Übersicht: Liste, Einstellungen, Hilfe | runter |
+| Unten lang | direkt zur Liste | |
+| Zurück | letztes Zeichen löschen, sonst beenden | zurück |
 
-Nach jedem Zeichen kurz warten (0,65 Sekunden), dann erscheint es oben und wird vorgelesen. Nach dem Speichern gilt wieder das Standardland. Ist ein anderes Land gewählt, speichert die Mitte ohne Kürzel nur das Land. Platz ist für 150 Einträge.
+Nach jedem Zeichen kurz warten (0,65 Sekunden), dann erscheint es oben und wird vorgelesen (Stimme an/aus in der Übersicht). Ein gewähltes Land bleibt, auch nach einem Neustart. Zurück zum Standardland: blaues Feld antippen und gleich OK, oder in der Übersicht „Zurück zu …“. Wer direkt nach der Länderwahl ohne Kürzel speichert, merkt sich nur das Land. Platz ist für 150 Einträge.
 
 ## Kreis und Bundesland
 
