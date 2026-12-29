@@ -1,6 +1,6 @@
 # Kennzeichensammler für die Pebble Time 2
 
-Kürzel mit dem Finger auf die Uhr zeichnen, merken und später am Handy von Hand in den Kennzeichensammler übertragen. Läuft ganz ohne Handy.
+Kürzel mit dem Finger auf die Uhr zeichnen, merken und später am Handy von Hand in den Kennzeichensammler übertragen. Sammeln geht ganz ohne Handy.
 
 ## Bedienung
 
@@ -15,6 +15,10 @@ Kürzel mit dem Finger auf die Uhr zeichnen, merken und später am Handy von Han
 | Zurück | letztes Zeichen löschen, sonst beenden | zurück |
 
 Nach jedem Zeichen kurz warten (0,65 Sekunden), dann erscheint es oben und wird vorgelesen (Stimme an/aus in der Übersicht). Ein gewähltes Land bleibt, auch nach einem Neustart. Zurück zum Standardland: blaues Feld antippen und gleich OK, oder in der Übersicht „Zurück zu …“. Wer direkt nach der Länderwahl ohne Kürzel speichert, merkt sich nur das Land. Platz ist für 150 Einträge.
+
+## Einstellungen am Handy
+
+In der Pebble-App das Zahnrad beim Kennzeichensammler antippen. Dort steht die ganze Liste zum Abhaken und Löschen, dazu Standardland, Eingabe, Vorlesen und die Tastenbelegung. Erst „Speichern“ schickt Änderungen an die Uhr. Die Seite steckt in der App und braucht kein Internet.
 
 ## Kreis und Bundesland
 
@@ -36,6 +40,9 @@ Ein Tipp auf das blaue Landesfeld öffnet die Länderwahl (nochmal tippen bricht
 | `src/c/erkennung.c` | Zeichen erkennen; Vorlagen stehen oben in der Datei |
 | `src/c/orte.c` | Kreis und Bundesland nachschlagen |
 | `src/c/stimme.c` | Aufnahmen abspielen |
+| `src/pkjs/index.js` | Handy: Austausch mit der Uhr (Aufbau der Nachrichten steht oben) |
+| `src/pkjs/einstellungen.js` | Handy: Einstellungsseite |
+| `test/handy-test.js` | Test des Handy-Teils: `node test/handy-test.js` |
 | `werkzeug/stimme.py` | erzeugt `resources/stimme.bin` und `src/c/stimme_daten.h` neu |
 | `werkzeug/symbol.py` | zeichnet das Symbol im Uhrenmenü |
 | `test/finger.py` | bedient die App im Emulator (zeichnen, tippen, Knöpfe, Bilder) |

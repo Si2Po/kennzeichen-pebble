@@ -1,7 +1,7 @@
 {
   "name": "kennzeichen-pebble",
   "author": "si2po",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "keywords": ["pebble-app"],
   "private": true,
   "dependencies": {},
@@ -12,7 +12,8 @@
     "enableMultiJS": true,
     "targetPlatforms": ["emery"],
     "watchapp": { "watchface": false },
-    "messageKeys": [],
+    "capabilities": ["configurable"],
+    "messageKeys": ["Cmd", "Anz", "Ab", "Daten", "Land", "Ton", "Tastatur"],
     "resources": {
       "media": [
         { "type": "bitmap", "name": "MENU_ICON", "file": "images/menu_icon.png", "menuIcon": true },

@@ -77,6 +77,8 @@ typedef struct { char land[4]; char code[MAX_CODE + 1]; uint8_t fertig, frei; ui
 static Eintrag s_liste[MAX_EINTRAEGE];
 static int s_anz;
 
+static void handy_melden(void);
+
 static bool speichern(int ab) {
   bool gut = true;
   for (int b = ab / JE_BLOCK; b * JE_BLOCK < s_anz; b++) {
@@ -86,6 +88,7 @@ static bool speichern(int ab) {
     if (persist_write_data(P_BLOCK + b, &s_liste[b * JE_BLOCK], groesse) != groesse) gut = false;
   }
   if (gut) gut = persist_write_int(P_ANZAHL, s_anz) >= 0;
+  handy_melden();
   return gut;
 }
 
@@ -333,6 +336,7 @@ static void umschalten(void) {
   s_vor_n = 0;
   s_tastatur = !s_tastatur;
   persist_write_bool(P_TASTATUR, s_tastatur);
+  handy_melden();
   if (s_code[0] || s_landmodus) status_land();
   else status(s_tastatur ? "Tastatur" : "Zeichnen");
 }
@@ -546,6 +550,7 @@ static void land_an(ClickRecognizerRef r, void *ctx) {
 static void standard_setzen(const char *k) {
   strcpy(s_standard, k);
   persist_write_string(P_LAND, s_standard);
+  handy_melden();
   land_setzen(k);
   char t[48];
   snprintf(t, sizeof(t), "Standard: %s", land_finden(k)->name);
@@ -731,7 +736,7 @@ static void u_ok(MenuLayer *m, MenuIndex *ix, void *c) {
     case Z_LISTE: window_stack_push(s_listenfenster, true); break;
     case Z_ZURUECK: land_setzen(s_standard); status_land(); window_stack_pop(true); break;
     case Z_EINGABE: umschalten(); break;
-    case Z_STIMME: s_ton = !s_ton; persist_write_bool(P_TON, s_ton); if (!s_ton) stimme_ende(); break;
+    case Z_STIMME: s_ton = !s_ton; persist_write_bool(P_TON, s_ton); handy_melden(); if (!s_ton) stimme_ende(); break;
     case Z_STANDARD:
       zeichnung_weg();
       s_kurz[0] = 0; s_vor_n = 0;
@@ -790,6 +795,81 @@ static void h_laden(Window *f) {
 }
 static void h_weg(Window *f) { text_layer_destroy(s_hilfe); scroll_layer_destroy(s_rollen); }
 
+// ---- Handy (Einstellungsseite), Aufbau der Nachrichten in src/pkjs/index.js ----
+static bool s_handy;          // Handy-Teil läuft und hat sich gemeldet
+static int s_melde_ab = -1;   // nächster Eintrag, der gemeldet wird; -1 = nichts zu tun
+static bool s_unterwegs;
+static AppTimer *s_meldung;
+
+static void melden(void *ctx) {
+  s_meldung = NULL;
+  DictionaryIterator *it;
+  if (s_melde_ab < 0 || s_unterwegs) return;
+  if (app_message_outbox_begin(&it) != APP_MSG_OK) { s_meldung = app_timer_register(300, melden, NULL); return; }
+  if (s_melde_ab > s_anz) s_melde_ab = 0;
+  int n = s_anz - s_melde_ab;
+  if (n > JE_BLOCK) n = JE_BLOCK;
+  dict_write_uint8(it, MESSAGE_KEY_Cmd, 1);
+  dict_write_int32(it, MESSAGE_KEY_Anz, s_anz);
+  dict_write_int32(it, MESSAGE_KEY_Ab, s_melde_ab);
+  if (n) dict_write_data(it, MESSAGE_KEY_Daten, (uint8_t *)&s_liste[s_melde_ab], n * sizeof(Eintrag));
+  dict_write_cstring(it, MESSAGE_KEY_Land, s_standard);
+  dict_write_uint8(it, MESSAGE_KEY_Ton, s_ton);
+  dict_write_uint8(it, MESSAGE_KEY_Tastatur, s_tastatur);
+  if (app_message_outbox_send() != APP_MSG_OK) { s_meldung = app_timer_register(300, melden, NULL); return; }
+  s_unterwegs = true;
+  s_melde_ab = s_melde_ab + n < s_anz ? s_melde_ab + n : -1;
+}
+// Etwas hat sich geändert: kurz sammeln, dann alles von vorn melden
+static void handy_melden(void) {
+  if (!s_handy) return;
+  s_melde_ab = 0;
+  if (s_meldung) app_timer_cancel(s_meldung);
+  s_meldung = app_timer_register(200, melden, NULL);
+}
+static void gesendet(DictionaryIterator *it, void *c) { s_unterwegs = false; if (!s_meldung) melden(NULL); }
+static void nicht_gesendet(DictionaryIterator *it, AppMessageResult r, void *c) {
+  s_unterwegs = false;
+  s_handy = false;  // Handy weg: es holt sich den Stand beim nächsten Start selbst
+  s_melde_ab = -1;
+}
+
+static void empfangen(DictionaryIterator *it, void *c) {
+  Tuple *cmd = dict_find(it, MESSAGE_KEY_Cmd), *t;
+  if (!cmd) return;
+  s_handy = true;
+  if (cmd->value->uint8 == 2) {
+    if ((t = dict_find(it, MESSAGE_KEY_Ton))) { s_ton = t->value->uint8 != 0; persist_write_bool(P_TON, s_ton); if (!s_ton) stimme_ende(); }
+    if ((t = dict_find(it, MESSAGE_KEY_Tastatur)) && (t->value->uint8 != 0) != s_tastatur) umschalten();
+    const Land *l = NULL;
+    if ((t = dict_find(it, MESSAGE_KEY_Land)) && t->type == TUPLE_CSTRING) l = land_finden(t->value->cstring);
+    if (l && strcmp(l->k, s_standard)) {
+      bool mit = !strcmp(s_land, s_standard) && !s_code[0];  // ein bewusst gewähltes anderes Land bleibt
+      strcpy(s_standard, l->k);
+      persist_write_string(P_LAND, s_standard);
+      if (mit) land_setzen(s_standard);
+    }
+    status_land();
+    status("Vom Handy übernommen");
+  } else if (cmd->value->uint8 == 3 && (t = dict_find(it, MESSAGE_KEY_Daten))) {
+    for (int o = 0; o + (int)sizeof(Eintrag) <= t->length; o += sizeof(Eintrag)) {
+      Eintrag e;
+      memcpy(&e, t->value->data + o, sizeof(e));
+      e.land[sizeof(e.land) - 1] = e.code[sizeof(e.code) - 1] = 0;
+      for (int i = 0; i < s_anz; i++) {
+        if (strcmp(s_liste[i].land, e.land) || strcmp(s_liste[i].code, e.code)) continue;
+        if (e.fertig < 2) s_liste[i].fertig = e.fertig;
+        else { memmove(&s_liste[i], &s_liste[i + 1], (s_anz - i - 1) * sizeof(Eintrag)); s_anz--; }
+        break;
+      }
+    }
+    speichern(0);
+  }
+  if (cmd->value->uint8 == 1) handy_melden();
+  if (window_is_loaded(s_listenfenster)) menu_layer_reload_data(s_menu);
+  if (window_is_loaded(s_menuefenster)) menu_layer_reload_data(s_uebersicht);
+}
+
 int main(void) {
   erk_start();
   orte_start();
@@ -813,6 +893,10 @@ int main(void) {
   window_set_window_handlers(s_hilfefenster, (WindowHandlers){ .load = h_laden, .unload = h_weg });
   app_touch_navigation_enable(true);  // Wischen und Tippen in Übersicht, Liste und Hilfe (falls in der Uhr eingeschaltet)
   window_stack_push(s_fenster, true);
+  app_message_register_inbox_received(empfangen);
+  app_message_register_outbox_sent(gesendet);
+  app_message_register_outbox_failed(nicht_gesendet);
+  app_message_open(512, 512);
   app_event_loop();
   stimme_ende();
   window_destroy(s_listenfenster);
