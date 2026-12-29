@@ -1,0 +1,24 @@
+{
+  "name": "kennzeichen-pebble",
+  "author": "si2po",
+  "version": "0.4.0",
+  "keywords": ["pebble-app"],
+  "private": true,
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Kennzeichensammler",
+    "uuid": "d64eb1f9-6f82-4169-b346-6bdbfa18becf",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": ["emery"],
+    "watchapp": { "watchface": false },
+    "messageKeys": [],
+    "resources": {
+      "media": [
+        { "type": "bitmap", "name": "MENU_ICON", "file": "images/menu_icon.png", "menuIcon": true },
+        { "type": "raw", "name": "STIMME", "file": "stimme.bin" },
+        { "type": "raw", "name": "ORTE", "file": "orte.bin" }
+      ]
+    }
+  }
+}

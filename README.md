@@ -1,0 +1,46 @@
+# Kennzeichensammler für die Pebble Time 2
+
+Kürzel mit dem Finger auf die Uhr zeichnen, merken und später am Handy von Hand in den Kennzeichensammler übertragen. Läuft ganz ohne Handy.
+
+## Bedienung
+
+| Knopf | Beim Zeichnen | In der Liste |
+|---|---|---|
+| Oben | anderer Vorschlag für das letzte Zeichen; bei der Tastatur ABC/123 | hoch |
+| Oben lang | Land zeichnen (D oder DE, A, PL …) | |
+| Mitte | speichern / Land übernehmen | abhaken |
+| Mitte lang | gezeichnetes Land als Standard merken | Eintrag löschen |
+| Unten | Liste öffnen | runter |
+| Unten lang | Stimme an/aus | |
+| Zurück | letztes Zeichen löschen, sonst beenden | zurück zum Zeichnen |
+
+Nach jedem Zeichen kurz warten (0,65 Sekunden), dann erscheint es oben und wird vorgelesen. Nach dem Speichern gilt wieder das Standardland. Ist ein anderes Land gewählt, speichert die Mitte ohne Kürzel nur das Land. Platz ist für 150 Einträge.
+
+## Kreis und Bundesland
+
+Bei deutschen Kürzeln zeigt die Uhr Kreis oder Stadt und das Bundesland, auch in der Liste. Die 789 Kürzel stehen in `werkzeug/kennzeichen-de.tsv` (dort ändern, dann `python3 werkzeug/orte.py` und neu bauen). Unbekannte Kürzel lassen sich trotzdem speichern. Quellen: Wikipedia, „Liste der Kfz-Kennzeichen in Deutschland“ (CC BY-SA), ergänzt nach dem KBA-Faltblatt vom 16.04.2026.
+
+## Schilder je Land
+
+Das Kennzeichen oben sieht aus wie im gewählten Land: Niederlande gelb, Österreich mit roten Streifen, Schweiz mit Wappen und ohne Blau, Belgien mit roter Schrift und so weiter. Neue Länder oder Änderungen: Tabelle `SCHILDER` in `src/c/main.c`.
+
+## Tastatur
+
+Ein Tipp auf das blaue Landesfeld öffnet die Länderwahl (nochmal tippen bricht ab), wie Oben lang. Ein Tipp auf den Rest des Kennzeichens wechselt zwischen Zeichnen und Tastatur (die Wahl bleibt gemerkt). Erst auf eine Gruppe tippen (ABC), dann auf den Buchstaben. Ziffern gehen direkt. Schwarze Felder führen zu keinem echten deutschen Kürzel, gehen aber trotzdem. Felder mit dunkler Schrift gehen beim gewählten Land gerade nicht.
+
+## Aufbau
+
+| Datei | Aufgabe |
+|---|---|
+| `src/c/main.c` | Zeichnen, Knöpfe, Länder, Liste, Speicher |
+| `src/c/erkennung.c` | Zeichen erkennen; Vorlagen stehen oben in der Datei |
+| `src/c/orte.c` | Kreis und Bundesland nachschlagen |
+| `src/c/stimme.c` | Aufnahmen abspielen |
+| `werkzeug/stimme.py` | erzeugt `resources/stimme.bin` und `src/c/stimme_daten.h` neu |
+| `werkzeug/symbol.py` | zeichnet das Symbol im Uhrenmenü |
+| `test/finger.py` | bedient die App im Emulator (zeichnen, tippen, Knöpfe, Bilder) |
+| `test/erkennung-test.c` | Test der Erkennung am Rechner (Aufruf steht oben in der Datei) |
+
+Bauen: `pebble build`. Auf die Uhr: `pebble install --phone <Adresse des Handys>`.
+
+Stimme: Thorsten-Voice (CC0), erzeugt mit Piper.
