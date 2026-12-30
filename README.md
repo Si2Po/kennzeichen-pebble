@@ -10,11 +10,11 @@ Kürzel mit dem Finger auf die Uhr zeichnen, merken und später am Handy von Han
 | Oben lang | Land eingeben (D oder DE, A, PL …) | |
 | Mitte | speichern / Land übernehmen | abhaken |
 | Mitte lang | eingegebenes Land als Standard merken | Eintrag löschen |
-| Unten | Übersicht: Liste, Einstellungen, Hilfe | runter |
-| Unten lang | direkt zur Liste | |
+| Unten | wechselt zwischen Standardland und den letzten drei eingegebenen Ländern | runter |
+| Unten lang | Liste öffnen | |
 | Zurück | letztes Zeichen löschen, sonst beenden | zurück |
 
-Nach jedem Zeichen kurz warten (0,65 Sekunden), dann erscheint es oben und wird vorgelesen (Stimme an/aus in der Übersicht). Ein gewähltes Land bleibt, auch nach einem Neustart. Zurück zum Standardland: blaues Feld antippen und gleich OK, oder in der Übersicht „Zurück zu …“. Wer direkt nach der Länderwahl ohne Kürzel speichert, merkt sich nur das Land. Platz ist für 150 Einträge.
+Nach jedem Zeichen kurz warten (0,65 Sekunden), dann erscheint es oben und wird vorgelesen (an/aus in den Einstellungen am Handy). Ein gewähltes Land bleibt, auch nach einem Neustart. Zurück zum Standardland: mit Unten durchwechseln, oder blaues Feld antippen und gleich OK. Ein schon eingegebenes Kürzel bleibt beim Wechseln stehen, wenn es im neuen Land möglich ist. Wer direkt nach der Länderwahl ohne Kürzel speichert, merkt sich nur das Land. Platz ist für 150 Einträge.
 
 ## Einstellungen am Handy
 

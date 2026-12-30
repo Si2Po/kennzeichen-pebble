@@ -1,7 +1,7 @@
 {
   "name": "kennzeichen-pebble",
   "author": "si2po",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "keywords": ["pebble-app"],
   "private": true,
   "dependencies": {},

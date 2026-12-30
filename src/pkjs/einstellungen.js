@@ -38,7 +38,8 @@ var SKRIPT = [
 
 var HILFE = [
   ['Oben', 'anderer Vorschlag, bei der Tastatur ABC/123'], ['Oben lang', 'Land ändern'],
-  ['Mitte', 'OK, speichern'], ['Unten', 'Übersicht auf der Uhr'], ['Unten lang', 'Liste auf der Uhr'],
+  ['Mitte', 'OK, speichern'], ['Mitte lang', 'eingegebenes Land als Standard merken'],
+  ['Unten', 'wechselt zwischen Standardland und den letzten Ländern'], ['Unten lang', 'Liste'],
   ['Zurück', 'letztes Zeichen löschen, sonst beenden'],
   ['Blaues Feld antippen', 'Land ändern. Gleich danach OK: zurück zum Standardland'],
   ['Weißes Schild antippen', 'zwischen Zeichnen und Tastatur wechseln']

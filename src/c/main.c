@@ -12,7 +12,7 @@
 #define BLAU 54           // Breite des Landesfelds im Kennzeichen
 #define UNTEN 24          // Höhe der Hinweiszeile
 
-enum { P_ANZAHL = 1, P_LAND = 2, P_TON = 3, P_TASTATUR = 4, P_AKTUELL = 5, P_BLOCK = 10 };
+enum { P_ANZAHL = 1, P_LAND = 2, P_TON = 3, P_TASTATUR = 4, P_AKTUELL = 5, P_LETZTE = 6, P_BLOCK = 10 };
 
 // ---- Länder ----
 // art: L = nur Buchstaben, Z = nur Ziffern, M = beides
@@ -111,13 +111,12 @@ static void loeschen(int i) {
 }
 
 // ---- Zeichnen ----
-static Window *s_fenster, *s_listenfenster, *s_menuefenster, *s_hilfefenster;
+static Window *s_fenster, *s_listenfenster;
 static Layer *s_flaeche;
 static MenuLayer *s_menu;
 static ErkPunkt s_pkt[ERK_MAX_PUNKTE];
 static int s_pn, s_strich;
 static bool s_malt, s_landmodus, s_ton = true;
-static bool s_standardwahl;  // die Länderwahl legt das Standardland fest
 static bool s_land_neu;      // Land eben gewählt, noch nichts gespeichert: OK ohne Kürzel speichert nur das Land
 static char s_standard[4] = "D", s_land[4] = "D", s_code[MAX_CODE + 1], s_kurz[4];
 static char s_vor[ERK_VORSCHLAEGE];
@@ -167,7 +166,7 @@ static void status_land(void) {
   if (s_landmodus && !s_kurz[0]) {
     char t[40];
     snprintf(t, sizeof(t), "OK = zurück zu %s", s_standard);
-    status(s_standardwahl ? "Standardland eingeben" : strcmp(s_land, s_standard) ? t : s_tastatur ? "Land wählen" : "Land zeichnen");
+    status(strcmp(s_land, s_standard) ? t : s_tastatur ? "Land wählen" : "Land zeichnen");
   }
   else status(l ? l->name : "Weiter zeichnen");
 }
@@ -513,17 +512,38 @@ static void malen(Layer *layer, GContext *ctx) {
 static void leeren(void) {
   zeichnung_weg();
   s_code[0] = s_kurz[0] = 0;
-  s_landmodus = s_standardwahl = s_land_neu = false;
+  s_landmodus = s_land_neu = false;
   s_vor_n = 0;
 }
 
+// Zuletzt von Hand eingegebene Länder, neuestes zuerst. Unten wechselt zwischen ihnen und dem Standardland.
+#define LETZTE 3
+static char s_letzte[LETZTE][4];
+
+static void land_merken(const char *k) {
+  if (!strcmp(k, s_standard)) return;
+  int i = 0;
+  while (i < LETZTE - 1 && strcmp(s_letzte[i], k)) i++;
+  memmove(s_letzte[1], s_letzte[0], i * sizeof(s_letzte[0]));
+  strcpy(s_letzte[0], k);
+  persist_write_data(P_LETZTE, s_letzte, sizeof(s_letzte));
+}
+
 static void land_setzen(const char *k) {
+  char alt[MAX_CODE + 1], erl[48];
+  strcpy(alt, s_code);
   strcpy(s_land, k);
   persist_write_string(P_AKTUELL, s_land);
-  s_landmodus = s_standardwahl = false;
+  s_landmodus = false;
   s_code[0] = s_kurz[0] = 0;
   s_vor_n = 0;
-  s_land_neu = strcmp(s_land, s_standard) != 0;
+  s_land_neu = false;
+  // Schon eingegebenes Kürzel behalten, wenn es im neuen Land möglich ist
+  for (int i = 0; alt[i]; i++) {
+    erlaubte(erl);
+    if (!strchr(erl, alt[i])) { s_code[0] = 0; break; }
+    s_code[i] = alt[i]; s_code[i + 1] = 0;
+  }
 }
 
 static void anderer(ClickRecognizerRef r, void *ctx) {
@@ -540,7 +560,6 @@ static void anderer(ClickRecognizerRef r, void *ctx) {
 static void land_an(ClickRecognizerRef r, void *ctx) {
   zeichnung_weg();
   s_landmodus = !s_landmodus;
-  s_standardwahl = false;
   s_kurz[0] = 0;
   s_vor_n = 0;
   vibes_short_pulse();
@@ -560,15 +579,16 @@ static void standard_setzen(const char *k) {
 }
 
 static bool land_uebernehmen(void) {
-  if (!s_kurz[0] && !s_standardwahl && strcmp(s_land, s_standard)) {  // nichts eingegeben: zurück zum Standardland
+  if (!s_kurz[0] && strcmp(s_land, s_standard)) {  // nichts eingegeben: zurück zum Standardland
     land_setzen(s_standard);
     status_land();
     return true;
   }
   const Land *l = land_finden(s_kurz);
   if (!l) { status("Land gibt es nicht"); vibes_double_pulse(); return false; }
-  if (s_standardwahl) { standard_setzen(l->k); return true; }
   land_setzen(l->k);
+  land_merken(l->k);
+  s_land_neu = strcmp(s_land, s_standard) != 0;
   status_land();
   return true;
 }
@@ -608,22 +628,33 @@ static bool rueckwaerts(void) {  // false = nichts mehr zurückzunehmen
   if (s_pn || s_gruppe >= 0) { zeichnung_weg(); layer_mark_dirty(s_flaeche); return true; }
   char *e = eingabe();
   if (e[0]) { e[strlen(e) - 1] = 0; status_land(); return true; }
-  if (s_landmodus) { s_landmodus = s_standardwahl = false; status_land(); return true; }
+  if (s_landmodus) { s_landmodus = false; status_land(); return true; }
   return false;
 }
 
 static void zurueck(ClickRecognizerRef r, void *ctx) { if (!rueckwaerts()) window_stack_pop(true); }
 
+// Reihum: Standardland, dann die zuletzt eingegebenen Länder
+static void land_wechseln(ClickRecognizerRef r, void *ctx) {
+  const char *k[LETZTE + 1] = {s_standard};
+  int n = 1, jetzt = 0;
+  for (int i = 0; i < LETZTE; i++) if (s_letzte[i][0] && strcmp(s_letzte[i], s_standard)) k[n++] = s_letzte[i];
+  if (n == 1 && !strcmp(s_land, s_standard)) { status("Noch kein anderes Land"); return; }
+  for (int i = 0; i < n; i++) if (!strcmp(k[i], s_land)) jetzt = i;
+  zeichnung_weg();
+  land_setzen(k[(jetzt + 1) % n]);
+  status_land();
+}
+
 static void liste_auf(ClickRecognizerRef r, void *ctx) { window_stack_push(s_listenfenster, true); }
 
-static void menue_auf(ClickRecognizerRef r, void *ctx) { window_stack_push(s_menuefenster, true); }
 
 static void knoepfe(void *ctx) {
   window_single_click_subscribe(BUTTON_ID_UP, anderer);
   window_long_click_subscribe(BUTTON_ID_UP, 500, land_an, NULL);
   window_single_click_subscribe(BUTTON_ID_SELECT, ok);
   window_long_click_subscribe(BUTTON_ID_SELECT, 600, ok_lang, NULL);
-  window_single_click_subscribe(BUTTON_ID_DOWN, menue_auf);
+  window_single_click_subscribe(BUTTON_ID_DOWN, land_wechseln);
   window_long_click_subscribe(BUTTON_ID_DOWN, 500, liste_auf, NULL);
   window_single_click_subscribe(BUTTON_ID_BACK, zurueck);
 }
@@ -713,88 +744,6 @@ static void l_laden(Window *f) {
 }
 static void l_weg(Window *f) { menu_layer_destroy(s_menu); }
 
-// ---- Übersicht ----
-enum { Z_LISTE, Z_ZURUECK, Z_EINGABE, Z_STIMME, Z_STANDARD, Z_HILFE, Z_ANZAHL };
-static MenuLayer *s_uebersicht;
-
-static int u_zeile(int row) { return row > 0 && !strcmp(s_land, s_standard) ? row + 1 : row; }  // "Zurück zu" nur bei anderem Land
-static uint16_t u_zeilen(MenuLayer *m, uint16_t s, void *c) { return Z_ANZAHL - !strcmp(s_land, s_standard); }
-static void u_malen(GContext *ctx, const Layer *z, MenuIndex *ix, void *c) {
-  char t[40] = "", u[60] = "";
-  switch (u_zeile(ix->row)) {
-    case Z_LISTE: strcpy(t, "Liste"); snprintf(u, sizeof(u), "%d offen, %d fertig", s_anz - fertige(), fertige()); break;
-    case Z_ZURUECK: snprintf(t, sizeof(t), "Zurück zu %s", s_standard); snprintf(u, sizeof(u), "Gerade: %s", land_finden(s_land)->name); break;
-    case Z_EINGABE: strcpy(t, "Eingabe"); strcpy(u, s_tastatur ? "Tastatur" : "Zeichnen"); break;
-    case Z_STIMME: strcpy(t, "Stimme"); strcpy(u, !s_ton ? "aus" : speaker_is_muted() ? "an, aber Uhr ist stumm" : "an"); break;
-    case Z_STANDARD: strcpy(t, "Standardland"); snprintf(u, sizeof(u), "%s", land_finden(s_standard)->name); break;
-    default: strcpy(t, "Hilfe"); strcpy(u, "Tasten und Bedienung");
-  }
-  menu_cell_basic_draw(ctx, z, t, u, NULL);
-}
-static void u_ok(MenuLayer *m, MenuIndex *ix, void *c) {
-  switch (u_zeile(ix->row)) {
-    case Z_LISTE: window_stack_push(s_listenfenster, true); break;
-    case Z_ZURUECK: land_setzen(s_standard); status_land(); window_stack_pop(true); break;
-    case Z_EINGABE: umschalten(); break;
-    case Z_STIMME: s_ton = !s_ton; persist_write_bool(P_TON, s_ton); handy_melden(); if (!s_ton) stimme_ende(); break;
-    case Z_STANDARD:
-      zeichnung_weg();
-      s_kurz[0] = 0; s_vor_n = 0;
-      s_landmodus = s_standardwahl = true;
-      status_land();
-      window_stack_pop(true);
-      break;
-    default: window_stack_push(s_hilfefenster, true);
-  }
-  menu_layer_reload_data(m);
-}
-static void u_laden(Window *f) {
-  Layer *w = window_get_root_layer(f);
-  s_uebersicht = menu_layer_create(layer_get_bounds(w));
-  menu_layer_set_callbacks(s_uebersicht, NULL, (MenuLayerCallbacks){ .get_num_rows = u_zeilen, .draw_row = u_malen, .select_click = u_ok });
-  menu_layer_set_highlight_colors(s_uebersicht, GColorCobaltBlue, GColorWhite);
-  menu_layer_set_click_config_onto_window(s_uebersicht, f);
-  layer_add_child(w, menu_layer_get_layer(s_uebersicht));
-}
-static void u_da(Window *f) { menu_layer_reload_data(s_uebersicht); }
-static void u_weg(Window *f) { menu_layer_destroy(s_uebersicht); }
-
-// ---- Hilfe ----
-static const char HILFE[] =
-  "EINGEBEN\n"
-  "Zeichnen und kurz warten. Tipp aufs weiße Schild: Tastatur oder Zeichnen.\n\n"
-  "LAND\n"
-  "Blaues Feld antippen, Land eingeben, OK. Es bleibt, bis du es änderst.\n"
-  "Zurück zum Standard: blaues Feld antippen, dann gleich OK.\n\n"
-  "TASTEN\n"
-  "Oben: anderer Vorschlag, bei der Tastatur ABC/123\n"
-  "Oben lang: Land\n"
-  "Mitte: OK, speichern\n"
-  "Unten: Übersicht\n"
-  "Unten lang: Liste\n"
-  "Zurück: letztes Zeichen löschen, sonst beenden\n\n"
-  "LISTE\n"
-  "Mitte: abhaken\n"
-  "Mitte lang: Eintrag löschen\n"
-  "Ganz unten: fertige löschen\n";
-static ScrollLayer *s_rollen;
-static TextLayer *s_hilfe;
-static void h_laden(Window *f) {
-  Layer *w = window_get_root_layer(f);
-  GRect b = layer_get_bounds(w);
-  s_rollen = scroll_layer_create(b);
-  scroll_layer_set_click_config_onto_window(s_rollen, f);
-  s_hilfe = text_layer_create(GRect(6, 2, b.size.w - 12, 2000));
-  text_layer_set_font(s_hilfe, fonts_get_system_font(FONT_KEY_GOTHIC_24));
-  text_layer_set_text(s_hilfe, HILFE);
-  int hoch = text_layer_get_content_size(s_hilfe).h + 12;
-  text_layer_set_size(s_hilfe, GSize(b.size.w - 12, hoch));
-  scroll_layer_set_content_size(s_rollen, GSize(b.size.w, hoch));
-  scroll_layer_add_child(s_rollen, text_layer_get_layer(s_hilfe));
-  layer_add_child(w, scroll_layer_get_layer(s_rollen));
-}
-static void h_weg(Window *f) { text_layer_destroy(s_hilfe); scroll_layer_destroy(s_rollen); }
-
 // ---- Handy (Einstellungsseite), Aufbau der Nachrichten in src/pkjs/index.js ----
 static bool s_handy;          // Handy-Teil läuft und hat sich gemeldet
 static int s_melde_ab = -1;   // nächster Eintrag, der gemeldet wird; -1 = nichts zu tun
@@ -867,7 +816,6 @@ static void empfangen(DictionaryIterator *it, void *c) {
   }
   if (cmd->value->uint8 == 1) handy_melden();
   if (window_is_loaded(s_listenfenster)) menu_layer_reload_data(s_menu);
-  if (window_is_loaded(s_menuefenster)) menu_layer_reload_data(s_uebersicht);
 }
 
 int main(void) {
@@ -878,6 +826,9 @@ int main(void) {
   if (!land_finden(s_standard)) strcpy(s_standard, "D");
   if (persist_exists(P_AKTUELL)) persist_read_string(P_AKTUELL, s_land, sizeof(s_land));
   if (!persist_exists(P_AKTUELL) || !land_finden(s_land)) strcpy(s_land, s_standard);
+  if (persist_exists(P_LETZTE)) persist_read_data(P_LETZTE, s_letzte, sizeof(s_letzte));
+  for (int i = 0; i < LETZTE; i++) { s_letzte[i][3] = 0; if (!land_finden(s_letzte[i])) s_letzte[i][0] = 0; }
+  if (!s_letzte[0][0]) land_merken(s_land);  // Land aus einer älteren Version
   if (persist_exists(P_TON)) s_ton = persist_read_bool(P_TON);
   s_tastatur = persist_read_bool(P_TASTATUR);
   s_fenster = window_create();
@@ -887,11 +838,7 @@ int main(void) {
   window_set_window_handlers(s_fenster, (WindowHandlers){ .load = f_laden, .appear = f_da, .disappear = f_fort, .unload = f_weg });
   s_listenfenster = window_create();
   window_set_window_handlers(s_listenfenster, (WindowHandlers){ .load = l_laden, .unload = l_weg });
-  s_menuefenster = window_create();
-  window_set_window_handlers(s_menuefenster, (WindowHandlers){ .load = u_laden, .appear = u_da, .unload = u_weg });
-  s_hilfefenster = window_create();
-  window_set_window_handlers(s_hilfefenster, (WindowHandlers){ .load = h_laden, .unload = h_weg });
-  app_touch_navigation_enable(true);  // Wischen und Tippen in Übersicht, Liste und Hilfe (falls in der Uhr eingeschaltet)
+  app_touch_navigation_enable(true);  // Wischen und Tippen in der Liste (falls in der Uhr eingeschaltet)
   window_stack_push(s_fenster, true);
   app_message_register_inbox_received(empfangen);
   app_message_register_outbox_sent(gesendet);
@@ -900,7 +847,5 @@ int main(void) {
   app_event_loop();
   stimme_ende();
   window_destroy(s_listenfenster);
-  window_destroy(s_menuefenster);
-  window_destroy(s_hilfefenster);
   window_destroy(s_fenster);
 }
