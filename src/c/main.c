@@ -8,9 +8,28 @@
 #define MAX_CODE 5
 #define MAX_EINTRAEGE 150
 #define JE_BLOCK 15       // Einträge je Speicherblock (höchstens 256 Bytes)
-#define OBEN 52           // Höhe des Kennzeichens
-#define BLAU 54           // Breite des Landesfelds im Kennzeichen
-#define UNTEN 24          // Höhe der Hinweiszeile
+// Maße: TAFEL = Kennzeichen, OBEN = Ende des Kennzeichens, BLAU = Breite des Landesfelds, UNTEN = Platz unter den Tasten
+#define TAFEL_H 46
+#ifdef PBL_ROUND          // Pebble Round 2, 260x260: alles rückt vom runden Rand weg
+#define TAFEL_X 46
+#define TAFEL_Y 30
+#define TAFEL_B 168
+#define BLAU 46
+#define OBEN 79
+#define UNTEN 48
+#define SEITE 34          // Rand links und rechts der Tasten
+#define STATUS_X 50
+#else                     // Pebble Time 2, 200x228
+#define TAFEL_X 3
+#define TAFEL_Y 3
+#define TAFEL_B 194
+#define BLAU 54
+#define OBEN 52
+#define UNTEN 24
+#define SEITE 0
+#define STATUS_X 2
+#endif
+#define STATUS_H 24       // Höhe der Hinweiszeile
 
 enum { P_ANZAHL = 1, P_LAND = 2, P_TON = 3, P_TASTATUR = 4, P_AKTUELL = 5, P_LETZTE = 6, P_BLOCK = 10 };
 
@@ -258,8 +277,8 @@ static int gruppe_zeichen(int g, const char *erl, char *aus) {
 
 static GRect feld(int i) {
   GRect b = layer_get_bounds(s_flaeche);
-  int hoch = b.size.h - OBEN - UNTEN, sp = s_gruppe >= 0 ? 2 : 3, ze = s_gruppe >= 0 ? 2 : 4;
-  int x0 = b.size.w * (i % sp) / sp, x1 = b.size.w * (i % sp + 1) / sp;
+  int hoch = b.size.h - OBEN - UNTEN, b2 = b.size.w - 2 * SEITE, sp = s_gruppe >= 0 ? 2 : 3, ze = s_gruppe >= 0 ? 2 : 4;
+  int x0 = SEITE + b2 * (i % sp) / sp, x1 = SEITE + b2 * (i % sp + 1) / sp;
   return GRect(x0 + 1, OBEN + hoch * (i / sp) / ze + 1, x1 - x0 - 2, hoch / ze - 2);
 }
 
@@ -344,11 +363,11 @@ static void touch(const TouchEvent *ev, void *ctx) {
   // Tipp auf das Landesfeld: Land ändern. Tipp auf den Rest des Kennzeichens: Zeichnen <-> Tastatur.
   // Nicht mitten in einer Zeichnung.
   static bool s_landfeld;
-  if (ev->type == TouchEvent_Touchdown) { s_schild = ev->y < OBEN && !s_pn; s_landfeld = ev->x < 3 + BLAU; }
+  if (ev->type == TouchEvent_Touchdown) { s_schild = ev->y < OBEN && !s_pn; s_landfeld = ev->x < TAFEL_X + BLAU; }
   if (s_schild) {
     if (ev->type == TouchEvent_Liftoff) {
       s_schild = false;
-      if (ev->y < OBEN && (ev->x < 3 + BLAU) == s_landfeld) { if (s_landfeld) land_an(NULL, NULL); else umschalten(); }
+      if (ev->y < OBEN && (ev->x < TAFEL_X + BLAU) == s_landfeld) { if (s_landfeld) land_an(NULL, NULL); else umschalten(); }
     }
     return;
   }
@@ -386,11 +405,21 @@ static void touch(const TouchEvent *ev, void *ctx) {
 // Die große Schrift kennt keine Umlaute: Grundbuchstabe schreiben, Punkte selbst setzen
 static void code_malen(GContext *ctx, GRect r, GColor farbe) {
   GFont f = fonts_get_system_font(FONT_KEY_BITHAM_42_BOLD);
-  int breite[MAX_CODE], ges = 0, n = strlen(s_code);
-  for (int i = 0; i < n; i++) {
-    char t[2] = {s_code[i] >= 'a' ? s_code[i] - 32 : s_code[i], 0};
-    breite[i] = graphics_text_layout_get_content_size(t, f, GRect(0, 0, 100, 60), GTextOverflowModeFill, GTextAlignmentLeft).w;
-    ges += breite[i];
+  int breite[MAX_CODE], ges = 0, n = strlen(s_code), py = r.origin.y + 8, pa = 7, pr = 3;  // Umlautpunkte: Höhe, Abstand, Größe
+  for (int klein = 0; klein < 3; klein++) {
+    ges = 0;
+    for (int i = 0; i < n; i++) {
+      char t[2] = {s_code[i] >= 'a' ? s_code[i] - 32 : s_code[i], 0};
+      breite[i] = graphics_text_layout_get_content_size(t, f, GRect(0, 0, 100, 60), GTextOverflowModeFill, GTextAlignmentLeft).w;
+      ges += breite[i];
+    }
+#ifdef PBL_ROUND
+    if (klein == 2 || ges <= r.size.w - 4) break;  // sonst zu breit für das schmalere Schild: kleinere Schrift
+    f = fonts_get_system_font(klein ? FONT_KEY_GOTHIC_28_BOLD : FONT_KEY_BITHAM_30_BLACK);
+    r.origin.y += klein ? -1 : 7; py = r.origin.y + 4; pa = 5; pr = 2;
+#else
+    break;
+#endif
   }
   int x = r.origin.x + (r.size.w - ges) / 2;
   graphics_context_set_fill_color(ctx, farbe);
@@ -399,8 +428,8 @@ static void code_malen(GContext *ctx, GRect r, GColor farbe) {
     char t[2] = {s_code[i] >= 'a' ? s_code[i] - 32 : s_code[i], 0};
     graphics_draw_text(ctx, t, f, GRect(x, r.origin.y, breite[i] + 4, r.size.h), GTextOverflowModeFill, GTextAlignmentLeft, NULL);
     if (s_code[i] >= 'a') {
-      graphics_fill_circle(ctx, GPoint(x + breite[i] / 2 - 7, 8), 3);
-      graphics_fill_circle(ctx, GPoint(x + breite[i] / 2 + 7, 8), 3);
+      graphics_fill_circle(ctx, GPoint(x + breite[i] / 2 - pa, py), pr);
+      graphics_fill_circle(ctx, GPoint(x + breite[i] / 2 + pa, py), pr);
     }
     x += breite[i];
   }
@@ -414,13 +443,14 @@ static void malen(Layer *layer, GContext *ctx) {
   // Kennzeichen
   const Schild *sch = schild_finden(s_land);
   GColor grund = (GColor){.argb = sch->grund}, schrift = (GColor){.argb = sch->schrift};
-  GRect tafel = GRect(3, 3, w - 6, OBEN - 6), feld_l = GRect(3, 3, BLAU, OBEN - 6);
+  const int tx = TAFEL_X, ty = TAFEL_Y, re = TAFEL_X + TAFEL_B;  // re = rechter Rand des Schilds
+  GRect tafel = GRect(tx, ty, TAFEL_B, TAFEL_H), feld_l = GRect(tx, ty, BLAU, TAFEL_H);
   int rechts = sch->art & BLAU_RECHTS ? 14 : 0;
   graphics_context_set_fill_color(ctx, grund);
   graphics_fill_rect(ctx, tafel, 6, GCornersAll);
   if (rechts) {
     graphics_context_set_fill_color(ctx, GColorCobaltBlue);
-    graphics_fill_rect(ctx, GRect(w - 3 - rechts, 3, rechts, OBEN - 6), 6, GCornersRight);
+    graphics_fill_rect(ctx, GRect(re - rechts, ty, rechts, TAFEL_H), 6, GCornersRight);
   }
   GColor landfarbe = GColorWhite;
   if (s_landmodus || !(sch->art & OHNE_BLAU)) {
@@ -429,7 +459,7 @@ static void malen(Layer *layer, GContext *ctx) {
   } else {  // kein Blau: dünne Linie, damit das Feld zum Antippen sichtbar bleibt
     landfarbe = schrift;
     graphics_context_set_fill_color(ctx, GColorLightGray);
-    graphics_fill_rect(ctx, GRect(2 + BLAU, 9, 1, OBEN - 18), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(tx - 1 + BLAU, ty + 6, 1, TAFEL_H - 12), 0, GCornerNone);
   }
   if (gcolor_equal(grund, GColorBlack)) {  // schwarzes Schild auf schwarzem Grund: Rand zeigen
     graphics_context_set_stroke_color(ctx, GColorLightGray);
@@ -443,38 +473,38 @@ static void malen(Layer *layer, GContext *ctx) {
   }
   if (sch->art & STREIFEN) {  // Österreich: rot-weiß-rot oben und unten
     graphics_context_set_fill_color(ctx, GColorRed);
-    int x = 3 + BLAU, b2 = w - 8 - x;
-    graphics_fill_rect(ctx, GRect(x, 3, b2, 2), 0, GCornerNone);
-    graphics_fill_rect(ctx, GRect(x, 7, b2, 2), 0, GCornerNone);
-    graphics_fill_rect(ctx, GRect(x, OBEN - 9, b2, 2), 0, GCornerNone);
-    graphics_fill_rect(ctx, GRect(x, OBEN - 5, b2, 2), 0, GCornerNone);
+    int x = tx + BLAU, b2 = re - 5 - x;
+    graphics_fill_rect(ctx, GRect(x, ty, b2, 2), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(x, ty + 4, b2, 2), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(x, ty + TAFEL_H - 6, b2, 2), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(x, ty + TAFEL_H - 2, b2, 2), 0, GCornerNone);
   }
   graphics_context_set_text_color(ctx, landfarbe);
   if (!s_landmodus && sch->art & KREUZ) {  // Schweiz: Wappen über dem Landeszeichen
     graphics_context_set_fill_color(ctx, GColorRed);
-    graphics_fill_rect(ctx, GRect(20, 7, 20, 20), 3, GCornersAll);
+    graphics_fill_rect(ctx, GRect(tx + BLAU / 2 - 10, ty + 4, 20, 20), 3, GCornersAll);
     graphics_context_set_fill_color(ctx, GColorWhite);
-    graphics_fill_rect(ctx, GRect(28, 10, 4, 14), 0, GCornerNone);
-    graphics_fill_rect(ctx, GRect(23, 15, 14, 4), 0, GCornerNone);
-    graphics_draw_text(ctx, s_land, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD), GRect(3, 24, BLAU, 22),
+    graphics_fill_rect(ctx, GRect(tx + BLAU / 2 - 2, ty + 7, 4, 14), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(tx + BLAU / 2 - 7, ty + 12, 14, 4), 0, GCornerNone);
+    graphics_draw_text(ctx, s_land, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD), GRect(tx, ty + 21, BLAU, 22),
                        GTextOverflowModeFill, GTextAlignmentCenter, NULL);
   } else {
     graphics_draw_text(ctx, s_landmodus ? (s_kurz[0] ? s_kurz : "?") : s_land, fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD),
-                       GRect(3, 6, BLAU, 34), GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+                       GRect(tx, ty + 3, BLAU, 34), GTextOverflowModeFill, GTextAlignmentCenter, NULL);
   }
-  code_malen(ctx, GRect(3 + BLAU, 0, w - 6 - BLAU - rechts, 48), schrift);
+  code_malen(ctx, GRect(tx + BLAU, ty - 3, TAFEL_B - BLAU - rechts, 48), schrift);
   // Zeichen rechts im Kennzeichen: worauf ein Tipp umschaltet
-  int r0 = w - rechts;
+  int r0 = re + 3 - rechts;
   GColor still = gcolor_equal(grund, GColorBlack) ? GColorLightGray : GColorDarkGray;
-  if (strlen(s_code) < 3) {
+  if (strlen(s_code) < PBL_IF_ROUND_ELSE(2, 3)) {
     if (s_tastatur) {
       graphics_context_set_stroke_color(ctx, still);
       graphics_context_set_stroke_width(ctx, 3);
-      graphics_draw_line(ctx, GPoint(r0 - 22, 32), GPoint(r0 - 12, 18));
-      graphics_draw_line(ctx, GPoint(r0 - 22, 32), GPoint(r0 - 23, 36));
+      graphics_draw_line(ctx, GPoint(r0 - 22, ty + 29), GPoint(r0 - 12, ty + 15));
+      graphics_draw_line(ctx, GPoint(r0 - 22, ty + 29), GPoint(r0 - 23, ty + 33));
     } else {
       graphics_context_set_fill_color(ctx, still);
-      for (int i = 0; i < 12; i++) graphics_fill_rect(ctx, GRect(r0 - 25 + i % 3 * 6, 14 + i / 3 * 6, 4, 4), 0, GCornerNone);
+      for (int i = 0; i < 12; i++) graphics_fill_rect(ctx, GRect(r0 - 25 + i % 3 * 6, ty + 11 + i / 3 * 6, 4, 4), 0, GCornerNone);
     }
   }
   if (s_tastatur) tastatur_malen(ctx);
@@ -490,21 +520,21 @@ static void malen(Layer *layer, GContext *ctx) {
     char t[2] = {s_vor[(s_vor_i + 1) % s_vor_n], 0};
     static char z[24];
     snprintf(z, sizeof(z), "Oben: %s?", anzeige(t));
-    graphics_draw_text(ctx, z, fonts_get_system_font(FONT_KEY_GOTHIC_24), GRect(0, OBEN, w - 6, 30),
+    graphics_draw_text(ctx, z, fonts_get_system_font(FONT_KEY_GOTHIC_24), GRect(0, OBEN, w - 6 - SEITE / 2, 30),
                        GTextOverflowModeFill, GTextAlignmentRight, NULL);
   }
   graphics_context_set_text_color(ctx, GColorWhite);
   if (!s_tastatur && !s_pn && !s_landmodus && s_ort[0]) {
     GFont f = fonts_get_system_font(strlen(s_ort) > 60 ? FONT_KEY_GOTHIC_18_BOLD : FONT_KEY_GOTHIC_24_BOLD);
-    GRect r = GRect(6, OBEN + 26, w - 12, 78);
+    GRect r = GRect(6 + SEITE / 2, OBEN + 26, w - 12 - SEITE, 78);
     int hoch = graphics_text_layout_get_content_size(s_ort, f, r, GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter).h;
     graphics_draw_text(ctx, s_ort, f, r, GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
     graphics_context_set_text_color(ctx, GColorPastelYellow);
-    graphics_draw_text(ctx, s_bundesland, fonts_get_system_font(FONT_KEY_GOTHIC_18), GRect(4, r.origin.y + hoch + 4, w - 8, 40),
+    graphics_draw_text(ctx, s_bundesland, fonts_get_system_font(FONT_KEY_GOTHIC_18), GRect(4 + SEITE / 2, r.origin.y + hoch + 4, w - 8 - SEITE, 40),
                        GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
     graphics_context_set_text_color(ctx, GColorWhite);
   }
-  graphics_draw_text(ctx, s_status, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD), GRect(2, h - UNTEN, w - 4, UNTEN),
+  graphics_draw_text(ctx, s_status, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD), GRect(STATUS_X, h - UNTEN, w - 2 * STATUS_X, STATUS_H),
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
 }
 
@@ -680,7 +710,13 @@ static int16_t m_kopfhoehe(MenuLayer *m, uint16_t s, void *c) { return 22; }
 static void m_kopf(GContext *ctx, const Layer *z, uint16_t s, void *c) {
   static char t[40];
   snprintf(t, sizeof(t), "Noch abzugleichen: %d", s_anz - fertige());
+#ifdef PBL_ROUND
+  GRect b = layer_get_bounds(z);
+  graphics_context_set_text_color(ctx, GColorBlack);
+  graphics_draw_text(ctx, t, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD), GRect(0, 1, b.size.w, 18), GTextOverflowModeFill, GTextAlignmentCenter, NULL);
+#else
   menu_cell_basic_header_draw(ctx, z, t);
+#endif
 }
 static void m_zeile(GContext *ctx, const Layer *z, MenuIndex *ix, void *c) {
   char t[60], u[ORT_MAX + 8], ort[ORT_MAX];
@@ -706,7 +742,7 @@ static void m_zeile(GContext *ctx, const Layer *z, MenuIndex *ix, void *c) {
   if (e->fertig) {
     graphics_context_set_stroke_color(ctx, hell ? GColorWhite : GColorIslamicGreen);
     graphics_context_set_stroke_width(ctx, 4);
-    int x = b.size.w - 28, y = b.size.h / 2;
+    int x = b.size.w - PBL_IF_ROUND_ELSE(56, 28), y = b.size.h / 2 - PBL_IF_ROUND_ELSE(hell ? 12 : 0, 0);  // rund: neben der ersten Zeile
     graphics_draw_line(ctx, GPoint(x, y), GPoint(x + 6, y + 7));
     graphics_draw_line(ctx, GPoint(x + 6, y + 7), GPoint(x + 18, y - 8));
   }

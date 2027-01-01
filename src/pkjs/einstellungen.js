@@ -45,7 +45,7 @@ var HILFE = [
   ['Weißes Schild antippen', 'zwischen Zeichnen und Tastatur wechseln']
 ];
 
-function seite(st, frisch) {
+function seite(st, frisch, stumm) {
   var liste = (st.liste || []).slice().reverse().map(function (x) {
     var ort = x.l === 'D' && D.orte[x.c] ? D.orte[x.c].split('|') : null;
     return { l: x.l, c: x.c, f: x.f, z: x.z, t: x.l + '  ' + (x.c ? zeige(x.c) : '(nur Land)'), o: ort ? ort[0] + ', ' + ort[1] : '' };
@@ -71,7 +71,7 @@ function seite(st, frisch) {
     '<h2>Einstellungen</h2>' +
     '<div class="box"><label for="land">Standardland</label><select id="land">' + laender + '</select></div>' +
     '<div class="box"><label for="ein">Eingabe</label><select id="ein"><option value="0">Zeichnen</option><option value="1"' + (st.tastatur ? ' selected' : '') + '>Tastatur</option></select></div>' +
-    '<div class="box"><label for="ton">Buchstaben vorlesen</label><input type="checkbox" id="ton"' + (st.ton === 0 ? '' : ' checked') + '></div>' +
+    '<div class="box"' + (stumm ? ' style="display:none"' : '') + '><label for="ton">Buchstaben vorlesen</label><input type="checkbox" id="ton"' + (st.ton === 0 ? '' : ' checked') + '></div>' +
     '<h2>Tasten auf der Uhr</h2><dl>' + hilfe + '</dl>' +
     '<div class="fuss"><button type="button" id="s">Speichern</button></div>' +
     '<script>var L=' + JSON.stringify(liste).replace(/</g, '\\u003c') + ';\n' + SKRIPT + '</script></body></html><!--';

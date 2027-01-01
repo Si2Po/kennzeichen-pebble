@@ -48,9 +48,12 @@ function weiter() {
   });
 }
 
+function stumm() {  // Pebble Round 2 (gabbro) hat keinen Lautsprecher
+  try { return Pebble.getActiveWatchInfo().platform === 'gabbro'; } catch (e) { return false; }
+}
 function oeffnen() {
   if (S.warten) { clearTimeout(S.warten); S.warten = null; }
-  Pebble.openURL(E.seite(stand(), S.frisch));
+  Pebble.openURL(E.seite(stand(), S.frisch, stumm()));
 }
 
 Pebble.addEventListener('ready', function () { sende({ Cmd: 1 }); });

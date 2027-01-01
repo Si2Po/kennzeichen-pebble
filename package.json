@@ -1,7 +1,7 @@
 {
   "name": "kennzeichen-pebble",
   "author": "si2po",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "keywords": ["pebble-app"],
   "private": true,
   "dependencies": {},
@@ -10,14 +10,14 @@
     "uuid": "d64eb1f9-6f82-4169-b346-6bdbfa18becf",
     "sdkVersion": "3",
     "enableMultiJS": true,
-    "targetPlatforms": ["emery"],
+    "targetPlatforms": ["emery", "gabbro"],
     "watchapp": { "watchface": false },
     "capabilities": ["configurable"],
     "messageKeys": ["Cmd", "Anz", "Ab", "Daten", "Land", "Ton", "Tastatur"],
     "resources": {
       "media": [
         { "type": "bitmap", "name": "MENU_ICON", "file": "images/menu_icon.png", "menuIcon": true },
-        { "type": "raw", "name": "STIMME", "file": "stimme.bin" },
+        { "type": "raw", "name": "STIMME", "file": "stimme.bin", "targetPlatforms": ["emery"] },
         { "type": "raw", "name": "ORTE", "file": "orte.bin" }
       ]
     }

@@ -1,5 +1,6 @@
 #include <pebble.h>
 #include "stimme.h"
+#ifdef PBL_SPEAKER
 #include "stimme_daten.h"
 
 #define LAUT 90
@@ -67,3 +68,7 @@ void stimme_sag(char zeichen) {
     return;
   }
 }
+#else  // Pebble Round 2 hat keinen Lautsprecher
+void stimme_ende(void) {}
+void stimme_sag(char zeichen) {}
+#endif
